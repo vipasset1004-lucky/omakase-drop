@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#e85d35" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta property="og:title" content="Omakase Drop 🍣 | Sushi Merge Puzzle" />
+  <meta property="og:description" content="Drop & merge 10 tiers of glossy sushi! Fulfill VIP orders to clear space and chase the Golden Omakase Boat." />
+  <link rel="icon" type="image/jpeg" href="./assets/hero-omakase.jpg" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>Omakase Drop | Sushi Merge Puzzle</title>
+  <link rel="stylesheet" href="./style.css" />
+  <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+  <script src="/sdk.js"></script>
+</head>
+<body>
+  <div id="app-shell">
+    <!-- ==================== TITLE SCREEN ==================== -->
+    <section id="screen-title" class="screen active">
+      <div class="wood-bg"></div>
+      <div class="title-content">
+        <button id="btn-lang" class="lang-pill">🌐 한국어</button>
+        <div class="badge" id="ui-badge">🍣 PHYSICS SUSHI MERGE</div>
+        <div class="hero-frame">
+          <img id="hero-img" src="./assets/hero-omakase.jpg" alt="Omakase Drop" class="hero-img" onerror="this.style.display='none'" />
+          <div class="hero-fallback">🍣🍤🍙</div>
+        </div>
+        <h1 class="title-logo"><span class="logo-top" id="ui-logo-top">OMAKASE</span><br /><span id="ui-logo-bot">DROP</span></h1>
+        <p class="title-sub" id="ui-subtitle">Drop &amp; merge sushi! Complete VIP orders to free space!</p>
+
+        <div class="evo-preview" id="title-evo-strip"></div>
+
+        <div class="title-stats">
+          <div class="stat-pill"><span id="ui-best-lbl">🏆 BEST</span> <strong id="title-best">0</strong></div>
+          <div class="stat-pill"><span id="ui-deliv-lbl">🍽️ DELIVERED</span> <strong id="title-delivered">0</strong></div>
+        </div>
+
+        <button id="btn-play" class="btn-primary btn-xl pulse">🍣 PLAY NOW</button>
+      </div>
+    </section>
+
+    <!-- ==================== GAMEPLAY SCREEN ==================== -->
+    <section id="screen-game" class="screen">
+      <!-- Top HUD -->
+      <header class="hud">
+        <div class="hud-score-box">
+          <small>SCORE</small>
+          <strong id="hud-score">0</strong>
+        </div>
+        <div class="hud-score-box">
+          <small>BEST</small>
+          <strong id="hud-best">0</strong>
+        </div>
+        <div class="hud-next-box">
+          <small>NEXT</small>
+          <canvas id="next-canvas" width="44" height="44"></canvas>
+        </div>
+        <div class="hud-btns">
+          <button id="btn-bgm" class="icon-btn" title="BGM">🎵</button>
+          <button id="btn-sfx" class="icon-btn" title="SFX">🔊</button>
+          <button id="btn-pause" class="icon-btn" title="Pause">⏸️</button>
+        </div>
+      </header>
+
+      <!-- VIP Customer Delivery Bar (The Signature Twist!) -->
+      <div id="vip-bar" class="vip-bar">
+        <div class="vip-left">
+          <span class="vip-avatar" id="vip-avatar">👨‍🍳</span>
+          <div class="vip-info">
+            <strong id="vip-title">VIP ORDER</strong>
+            <small id="vip-desc">Merge to deliver &amp; free space!</small>
+          </div>
+        </div>
+        <div class="vip-target">
+          <canvas id="vip-canvas" width="44" height="44"></canvas>
+          <span class="vip-reward" id="vip-reward">+600</span>
+        </div>
+      </div>
+
+      <!-- Chopstick Mode Banner -->
+      <div id="chopstick-banner" class="chopstick-banner hidden">
+        🥢 <span id="ui-chopstick-msg">Tap any sushi in the bowl to eat &amp; remove it!</span>
+        <button id="btn-cancel-chopstick" class="mini-cancel">✕</button>
+      </div>
+
+      <!-- 2D Physics Sushi Box Stage -->
+      <div class="stage-wrap">
+        <div id="bowl-frame" class="bowl-frame">
+          <canvas id="game-canvas"></canvas>
+          <div id="fx-layer" class="fx-layer"></div>
+        </div>
+      </div>
+
+      <!-- Compact 10-Tier Evolution Strip -->
+      <div class="evo-footer" id="game-evo-strip"></div>
+
+      <!-- 3 Power-Up Skills (High-Converting Rewarded Ad Slots) -->
+      <div class="skills-bar">
+        <button id="skill-chopstick" class="skill-btn">
+          <span class="sk-ico">🥢</span>
+          <span class="sk-name" id="ui-sk-chop">Chopsticks</span>
+          <b id="cnt-chopstick">1</b>
+        </button>
+        <button id="skill-shake" class="skill-btn">
+          <span class="sk-ico">🌀</span>
+          <span class="sk-name" id="ui-sk-shake">Shake Bowl</span>
+          <b id="cnt-shake">1</b>
+        </button>
+        <button id="skill-wasabi" class="skill-btn">
+          <span class="sk-ico">💚</span>
+          <span class="sk-name" id="ui-sk-wasabi">Wasabi Pop</span>
+          <b id="cnt-wasabi">1</b>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==================== PAUSE MODAL ==================== -->
+    <div id="modal-pause" class="modal hidden">
+      <div class="modal-card">
+        <h2 id="ui-pause-title">⏸️ PAUSED</h2>
+        <button id="btn-resume" class="btn-primary btn-full">▶️ Resume</button>
+        <button id="btn-restart-pause" class="btn-secondary btn-full">🔄 Restart</button>
+        <button id="btn-home-pause" class="btn-danger btn-full">🚪 Quit to Title</button>
+      </div>
+    </div>
+
+    <!-- ==================== GAME OVER MODAL ==================== -->
+    <div id="modal-gameover" class="modal hidden">
+      <div class="modal-card">
+        <div class="over-emoji">🍣💥</div>
+        <h2 id="ui-over-title">BOWL OVERFLOW!</h2>
+        <p class="over-sub" id="ui-over-sub">Your sushi box is packed to the brim.</p>
+        <div class="over-stats">
+          <div><span id="ui-over-score-lbl">Final Score</span><strong id="over-score" class="text-gold">0</strong></div>
+          <div><span id="ui-over-best-lbl">Best Score</span><strong id="over-best">0</strong></div>
+          <div><span id="ui-over-deliv-lbl">VIP Deliveries</span><strong id="over-delivered">0</strong></div>
+          <div><span id="ui-over-max-lbl">Highest Tier</span><strong id="over-max-tier">-</strong></div>
+        </div>
+
+        <button id="btn-ad-revive" class="btn-ad btn-full">
+          <span id="ui-ad-revive">📺 Watch Ad: Clear Top Sushi &amp; Revive!</span>
+          <small id="ui-ad-revive-sub">Keep score &amp; continue (1x per run)</small>
+        </button>
+
+        <div class="over-actions">
+          <button id="btn-home-over" class="btn-secondary">Title</button>
+          <button id="btn-retry" class="btn-primary">Play Again 🔄</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== AD SIM MODAL ==================== -->
+    <div id="modal-ad-sim" class="modal hidden">
+      <div class="modal-card ad-card">
+        <div class="ad-tag">AD · REWARDED AD PREVIEW</div>
+        <div class="ad-icon">🍣✨</div>
+        <h3 id="ad-sim-title">Preparing your reward...</h3>
+        <div class="ad-bar-track"><div id="ad-bar-fill" class="ad-bar-fill"></div></div>
+        <strong id="ad-timer-text">Reward in 3s</strong>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/game.js"></script>
+</body>
+</html>
