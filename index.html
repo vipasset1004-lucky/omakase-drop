@@ -12,9 +12,30 @@
   <title>Omakase Drop | Sushi Merge Puzzle</title>
   <link rel="stylesheet" href="./style.css" />
   <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
-  <script src="/sdk.js"></script>
 </head>
 <body>
+  <div class="desktop-ambient">
+    <div class="ambient-card ambient-left">
+      <div class="ambient-tag">🍣 OMAKASE DROP</div>
+      <h3>How to Play</h3>
+      <ul>
+        <li><span>🖱️</span><div>Move mouse &amp; click to drop sushi</div></li>
+        <li><span>⌨️</span><div><b>A / D</b> or <b>← / →</b> to aim, <b>Space</b> to drop</div></li>
+        <li><span>🍽️</span><div>Fulfill <b>VIP Orders</b> to clear bowl space!</div></li>
+        <li><span>🔥</span><div>Chain merges fill <b>×2 Fever</b>!</div></li>
+      </ul>
+    </div>
+    <div class="ambient-card ambient-right">
+      <div class="ambient-tag">👑 PRO TIPS</div>
+      <h3>Chef Secrets</h3>
+      <ul>
+        <li><span>🟢</span><div>Green glowing sushi = <b>1 merge from VIP!</b></div></li>
+        <li><span>⚡</span><div>Already have the VIP sushi? <b>Instant Delivery!</b></div></li>
+        <li><span>👨‍🍳</span><div>Deliver VIP orders to <b>Rank Up + Free Skills</b></div></li>
+        <li><span>👑</span><div>Merge two <b>#10 Gold</b> for <b>+10,000 Supernova!</b></div></li>
+      </ul>
+    </div>
+  </div>
   <div id="app-shell">
     <!-- ==================== TITLE SCREEN ==================== -->
     <section id="screen-title" class="screen active">
@@ -68,14 +89,30 @@
         <div class="vip-left">
           <span class="vip-avatar" id="vip-avatar">👨‍🍳</span>
           <div class="vip-info">
-            <strong id="vip-title">VIP ORDER</strong>
+            <div class="vip-head-row">
+              <strong id="vip-title">VIP ORDER</strong>
+              <span id="chef-rank-pill" class="chef-rank-pill">🥉 Apprentice</span>
+            </div>
             <small id="vip-desc">Merge to deliver &amp; free space!</small>
           </div>
         </div>
         <div class="vip-target">
-          <canvas id="vip-canvas" width="44" height="44"></canvas>
-          <span class="vip-reward" id="vip-reward">+600</span>
+          <div class="vip-icon-wrap">
+            <canvas id="vip-canvas" width="44" height="44"></canvas>
+            <span class="vip-tier-badge" id="vip-tier-badge">#4</span>
+          </div>
+          <div class="vip-meta">
+            <span class="vip-target-name" id="vip-target-name">Ebi</span>
+            <span class="vip-reward" id="vip-reward">+600</span>
+          </div>
         </div>
+      </div>
+
+      <!-- Omakase Fever Gauge Strip -->
+      <div id="fever-bar-wrap" class="fever-bar-wrap">
+        <span class="fever-lbl" id="fever-lbl">🔥 FEVER</span>
+        <div class="fever-track"><div id="fever-fill" class="fever-fill"></div></div>
+        <span class="fever-val" id="fever-val">0%</span>
       </div>
 
       <!-- Chopstick Mode Banner -->
@@ -88,6 +125,11 @@
       <div class="stage-wrap">
         <div id="bowl-frame" class="bowl-frame">
           <canvas id="game-canvas"></canvas>
+          <div id="quick-guide" class="quick-guide">
+            <div class="qg-hand">👆</div>
+            <strong id="ui-qg-title">Slide &amp; Release to Drop!</strong>
+            <small id="ui-qg-sub">Merge matching sushi • VIP order frees space!</small>
+          </div>
           <div id="fx-layer" class="fx-layer"></div>
         </div>
       </div>
@@ -120,6 +162,7 @@
       <div class="modal-card">
         <h2 id="ui-pause-title">⏸️ PAUSED</h2>
         <button id="btn-resume" class="btn-primary btn-full">▶️ Resume</button>
+        <button id="btn-lang-pause" class="btn-secondary btn-full">🌐 한국어</button>
         <button id="btn-restart-pause" class="btn-secondary btn-full">🔄 Restart</button>
         <button id="btn-home-pause" class="btn-danger btn-full">🚪 Quit to Title</button>
       </div>
@@ -135,6 +178,7 @@
           <div><span id="ui-over-score-lbl">Final Score</span><strong id="over-score" class="text-gold">0</strong></div>
           <div><span id="ui-over-best-lbl">Best Score</span><strong id="over-best">0</strong></div>
           <div><span id="ui-over-deliv-lbl">VIP Deliveries</span><strong id="over-delivered">0</strong></div>
+          <div><span id="ui-over-rank-lbl">Chef Rank</span><strong id="over-rank">-</strong></div>
           <div><span id="ui-over-max-lbl">Highest Tier</span><strong id="over-max-tier">-</strong></div>
         </div>
 
@@ -142,6 +186,8 @@
           <span id="ui-ad-revive">📺 Watch Ad: Clear Top Sushi &amp; Revive!</span>
           <small id="ui-ad-revive-sub">Keep score &amp; continue (1x per run)</small>
         </button>
+
+        <button id="btn-share-score" class="btn-share btn-full">📋 Copy &amp; Share Score</button>
 
         <div class="over-actions">
           <button id="btn-home-over" class="btn-secondary">Title</button>

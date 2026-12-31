@@ -1,16 +1,16 @@
 // 10-Tier Photorealistic 3D Glossy Sushi Orb Renderer (Cached Offscreen Canvases for 60fps Physics)
 
 export const SUSHI_TIERS = [
-  { tier: 0, r: 15, pts: 10,   ko: '오이김밥',    en: 'Kappa Maki',      color: '#4ade80', rim: '#22c55e', src: './assets/sushi0.jpg' },
-  { tier: 1, r: 19, pts: 25,   ko: '유부초밥',    en: 'Inari Pouch',     color: '#f59e0b', rim: '#d97706', src: './assets/sushi1.jpg' },
-  { tier: 2, r: 24, pts: 55,   ko: '계란초밥',    en: 'Tamago Egg',      color: '#fde047', rim: '#eab308', src: './assets/sushi2.jpg' },
-  { tier: 3, r: 29, pts: 110,  ko: '새우초밥',    en: 'Ebi Shrimp',      color: '#fb7185', rim: '#f43f5e', src: './assets/sushi3.jpg' },
-  { tier: 4, r: 35, pts: 200,  ko: '연어초밥',    en: 'Salmon Nigiri',   color: '#fb923c', rim: '#f97316', src: './assets/sushi4.jpg' },
-  { tier: 5, r: 41, pts: 350,  ko: '참치초밥',    en: 'Maguro Tuna',     color: '#ef4444', rim: '#dc2626', src: './assets/sushi5.jpg' },
-  { tier: 6, r: 47, pts: 600,  ko: '장어초밥',    en: 'Glazed Unagi',    color: '#d97706', rim: '#92400e', src: './assets/sushi6.jpg' },
-  { tier: 7, r: 54, pts: 1000, ko: '연어알군함',  en: 'Ikura Gunkan',    color: '#fb923c', rim: '#ea580c', src: './assets/sushi7.jpg' },
-  { tier: 8, r: 62, pts: 1800, ko: '특선 오토로', en: 'King Otoro',      color: '#f472b6', rim: '#ec4899', src: './assets/sushi8.jpg' },
-  { tier: 9, r: 70, pts: 3500, ko: '👑황금오마카세', en: '👑Golden Omakase', color: '#fde047', rim: '#facc15', src: './assets/sushi9.jpg' },
+  { tier: 0, r: 19, pts: 10,   ko: '오이김밥',    en: 'Kappa Maki',      color: '#4ade80', rim: '#22c55e', src: './assets/sushi0.jpg' },
+  { tier: 1, r: 24, pts: 25,   ko: '유부초밥',    en: 'Inari Pouch',     color: '#f59e0b', rim: '#d97706', src: './assets/sushi1.jpg' },
+  { tier: 2, r: 30, pts: 55,   ko: '계란초밥',    en: 'Tamago Egg',      color: '#fde047', rim: '#eab308', src: './assets/sushi2.jpg' },
+  { tier: 3, r: 36, pts: 110,  ko: '새우초밥',    en: 'Ebi Shrimp',      color: '#fb7185', rim: '#f43f5e', src: './assets/sushi3.jpg' },
+  { tier: 4, r: 43, pts: 200,  ko: '연어초밥',    en: 'Salmon Nigiri',   color: '#fb923c', rim: '#f97316', src: './assets/sushi4.jpg' },
+  { tier: 5, r: 50, pts: 350,  ko: '참치초밥',    en: 'Maguro Tuna',     color: '#ef4444', rim: '#dc2626', src: './assets/sushi5.jpg' },
+  { tier: 6, r: 58, pts: 600,  ko: '장어초밥',    en: 'Glazed Unagi',    color: '#d97706', rim: '#92400e', src: './assets/sushi6.jpg' },
+  { tier: 7, r: 66, pts: 1000, ko: '연어알군함',  en: 'Ikura Gunkan',    color: '#fb923c', rim: '#ea580c', src: './assets/sushi7.jpg' },
+  { tier: 8, r: 75, pts: 1800, ko: '특선 오토로', en: 'King Otoro',      color: '#f472b6', rim: '#ec4899', src: './assets/sushi8.jpg' },
+  { tier: 9, r: 84, pts: 3500, ko: '👑황금오마카세', en: '👑Golden Omakase', color: '#fde047', rim: '#facc15', src: './assets/sushi9.jpg' },
 ];
 
 const spriteCache = [];

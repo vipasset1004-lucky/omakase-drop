@@ -5,6 +5,18 @@ import { initAds, requestRewardedAd, maybeShowInterstitial, notifyGameplayStart,
 const BEST_KEY = 'omakase_drop_best_v1';
 const DELIV_KEY = 'omakase_drop_delivered_v1';
 const LANG_KEY = 'omakase_drop_lang_v1';
+const DISC_KEY = 'omakase_drop_discovered_v1';
+
+function loadDiscovered() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(DISC_KEY) || '[]');
+    if (Array.isArray(raw) && raw.length > 0) return new Set([...raw, 0, 1, 2, 3]);
+  } catch {}
+  return new Set([0, 1, 2, 3]);
+}
+function saveDiscovered(set) {
+  try { localStorage.setItem(DISC_KEY, JSON.stringify([...set])); } catch {}
+}
 
 let lang = (() => {
   try {
@@ -38,15 +50,24 @@ const TEXT = {
     overScore: '최종 점수',
     overBest: '최고 기록',
     overDeliv: 'VIP 배달 성공',
+    overRank: '셰프 등급',
     overMax: '최고 단계 초밥',
     adRevive: '📺 광고 보고 위쪽 초밥 비우고 부활!',
     adReviveSub: '현재 점수 그대로 이어하기 (1판 1회)',
     home: '타이틀',
     retry: '다시 도전 🔄',
     vipToast: (name, pts) => `🍽️ ${name} 배달 완료! +${pts}`,
+    vipInstant: (name, pts) => `⚡ ${name} 즉시 배달! +${pts}`,
+    rankUp: (title) => `👨‍🍳 승급! ${title} (+스킬 1개!)`,
     wasabiToast: '💚 와사비 팝! 작은 초밥 정리!',
     shakeToast: '🌀 그릇 흔들기!',
     chopToast: '🥢 냠! 초밥 제거!',
+    qgTitle: '좌우로 조준하고 손을 떼어 드롭!',
+    qgSub: '같은 초밥을 합치세요 • VIP 주문 완성 시 공간 비움!',
+    shareBtn: '📋 점수 복사해서 자랑하기',
+    shareCopied: '✅ 점수가 복사되었습니다!',
+    newBest: '🏆 최고 기록 갱신!!',
+    newDisc: (name) => `✨ 도감 해금! ${name}`,
   },
   en: {
     badge: '🍣 PHYSICS SUSHI MERGE',
@@ -71,15 +92,24 @@ const TEXT = {
     overScore: 'Final Score',
     overBest: 'Best Score',
     overDeliv: 'VIP Deliveries',
+    overRank: 'Chef Rank',
     overMax: 'Highest Tier',
     adRevive: '📺 Watch Ad: Clear Top Sushi & Revive!',
     adReviveSub: 'Keep score & continue (1x per run)',
     home: 'Title',
     retry: 'Play Again 🔄',
     vipToast: (name, pts) => `🍽️ ${name} Delivered! +${pts}`,
+    vipInstant: (name, pts) => `⚡ ${name} Instant Delivery! +${pts}`,
+    rankUp: (title) => `👨‍🍳 PROMOTED! ${title} (+1 Skill!)`,
     wasabiToast: '💚 Wasabi Pop! Clutter cleared!',
     shakeToast: '🌀 Bowl Shake!',
     chopToast: '🥢 Nom! Sushi eaten!',
+    qgTitle: 'Slide & Release to Drop!',
+    qgSub: 'Merge matching sushi • VIP order frees space!',
+    shareBtn: '📋 Copy & Share Score',
+    shareCopied: '✅ Score copied to clipboard!',
+    newBest: '🏆 NEW BEST SCORE!!',
+    newDisc: (name) => `✨ DISCOVERED! ${name}`,
   },
 };
 
@@ -94,10 +124,26 @@ const ctx = canvas.getContext('2d');
 
 const VIP_AVATARS = ['👨‍🍳', '👩‍💼', '🧑‍🎨', '👑', '🦊'];
 
+const CHEF_RANKS = [
+  { need: 0,  ko: '🥉 견습 셰프',    en: '🥉 Apprentice' },
+  { need: 2,  ko: '🥈 스시 셰프',    en: '🥈 Sushi Chef' },
+  { need: 5,  ko: '🥇 수석 셰프',    en: '🥇 Head Chef' },
+  { need: 9,  ko: '💎 오마카세 장인', en: '💎 Omakase Master' },
+  { need: 14, ko: '👑 미슐랭 3스타', en: '👑 Michelin 3★' },
+];
+
+function getChefRankIdx(delivered) {
+  let idx = 0;
+  for (let i = 0; i < CHEF_RANKS.length; i++) {
+    if (delivered >= CHEF_RANKS[i].need) idx = i;
+  }
+  return idx;
+}
+
 // Physics constants (in logical canvas pixels)
 const GRAVITY = 1350;
-const DANGER_Y = 78;
-const DROP_Y = 38;
+const DANGER_Y = 86;
+const DROP_Y = 42;
 const SUBSTEPS = 6;
 
 const state = {
@@ -123,6 +169,9 @@ const state = {
   vipTier: 3, // Starts asking for Ebi Shrimp (tier 3), scales up as you deliver!
   vipReward: 600,
   vipAvatar: '👨‍🍳',
+  vipInstantTimer: 0,
+  chefRankIdx: 0,
+  hitstop: 0,
 
   chopstickMode: false,
   skillChop: 1,
@@ -131,6 +180,10 @@ const state = {
   reviveUsed: false,
 
   overflowTimer: 0,
+  dangerBeepCd: 0,
+  newBestAnnounced: false,
+  hasDroppedOnce: false,
+  discovered: loadDiscovered(),
   chainCount: 0,
   lastMergeTime: 0,
   fever: 0,
@@ -174,13 +227,14 @@ function buildEvoStrips() {
     const el = $(id);
     el.innerHTML = '';
     for (let t = 0; t < SUSHI_TIERS.length; t++) {
+      const unlocked = id === 'title-evo-strip' ? true : state.discovered.has(t);
       const chip = document.createElement('div');
-      chip.className = `evo-chip ${id === 'game-evo-strip' && t === state.vipTier ? 'is-vip' : ''}`;
+      chip.className = `evo-chip ${id === 'game-evo-strip' && t === state.vipTier ? 'is-vip' : ''} ${!unlocked ? 'is-locked' : ''}`;
       chip.dataset.tier = t;
 
       const mini = document.createElement('canvas');
-      mini.width = 52;
-      mini.height = 52;
+      mini.width = id === 'title-evo-strip' ? 84 : 52;
+      mini.height = id === 'title-evo-strip' ? 84 : 52;
       drawMiniSprite(mini, t);
 
       const meta = document.createElement('div');
@@ -196,7 +250,9 @@ function buildEvoStrips() {
 
 function applyLang() {
   document.documentElement.lang = lang;
-  $('btn-lang').textContent = lang === 'ko' ? '🌐 English' : '🌐 한국어';
+  const langLabel = lang === 'ko' ? '🌐 English' : '🌐 한국어';
+  $('btn-lang').textContent = langLabel;
+  $('btn-lang-pause').textContent = langLabel;
   $('ui-badge').textContent = T('badge');
   $('ui-logo-top').textContent = T('logoTop');
   $('ui-logo-bot').textContent = T('logoBot');
@@ -219,11 +275,15 @@ function applyLang() {
   $('ui-over-score-lbl').textContent = T('overScore');
   $('ui-over-best-lbl').textContent = T('overBest');
   $('ui-over-deliv-lbl').textContent = T('overDeliv');
+  $('ui-over-rank-lbl').textContent = T('overRank');
   $('ui-over-max-lbl').textContent = T('overMax');
   $('ui-ad-revive').textContent = T('adRevive');
   $('ui-ad-revive-sub').textContent = T('adReviveSub');
   $('btn-home-over').textContent = T('home');
   $('btn-retry').textContent = T('retry');
+  $('ui-qg-title').textContent = T('qgTitle');
+  $('ui-qg-sub').textContent = T('qgSub');
+  $('btn-share-score').textContent = T('shareBtn');
   buildEvoStrips();
   updateTitleStats();
 }
@@ -240,11 +300,18 @@ function updateHud() {
   drawMiniSprite($('vip-canvas'), state.vipTier);
   $('vip-avatar').textContent = state.vipAvatar;
   $('vip-reward').textContent = `+${state.vipReward}`;
+  $('vip-tier-badge').textContent = `#${state.vipTier + 1}`;
+  $('vip-target-name').textContent = SHORT_NAMES[lang][state.vipTier];
+  const rankObj = CHEF_RANKS[state.chefRankIdx] || CHEF_RANKS[0];
+  $('chef-rank-pill').textContent = lang === 'ko' ? rankObj.ko : rankObj.en;
 
-  // Highlight current VIP target tier in the bottom 10-tier guide
+  // Highlight current VIP target tier & discovery status in the bottom 10-tier guide
   document.querySelectorAll('#game-evo-strip .evo-chip').forEach((chip) => {
-    chip.classList.toggle('is-vip', Number(chip.dataset.tier) === state.vipTier);
+    const t = Number(chip.dataset.tier);
+    chip.classList.toggle('is-vip', t === state.vipTier);
+    chip.classList.toggle('is-locked', !state.discovered.has(t));
   });
+  updateFeverUI();
 
   const setSkill = (btnId, cntId, val) => {
     $(cntId).textContent = val > 0 ? val : '📺AD';
@@ -253,6 +320,24 @@ function updateHud() {
   setSkill('skill-chopstick', 'cnt-chopstick', state.skillChop);
   setSkill('skill-shake', 'cnt-shake', state.skillShake);
   setSkill('skill-wasabi', 'cnt-wasabi', state.skillWasabi);
+}
+
+function updateFeverUI() {
+  const wrap = $('fever-bar-wrap');
+  const fill = $('fever-fill');
+  const lbl = $('fever-lbl');
+  const val = $('fever-val');
+  if (state.feverActive) {
+    wrap.classList.add('is-active');
+    lbl.textContent = '🔥 ×2 FEVER!';
+    fill.style.width = `${Math.max(0, Math.min(100, (state.feverTimeLeft / 10) * 100))}%`;
+    val.textContent = `${state.feverTimeLeft.toFixed(1)}s`;
+  } else {
+    wrap.classList.remove('is-active');
+    lbl.textContent = '🔥 FEVER';
+    fill.style.width = `${Math.max(0, Math.min(100, state.fever))}%`;
+    val.textContent = `${Math.round(state.fever)}%`;
+  }
 }
 
 function spawnFloat(text, xPx, yPx, cls = '') {
@@ -428,12 +513,64 @@ function rollDropTier() {
 }
 
 function pickNextVipOrder() {
-  // Scale VIP order between tier 3 (Ebi) and tier 7 (Ikura) based on progress
-  const minT = Math.min(5, 3 + Math.floor(state.runDelivered / 3));
-  const maxT = Math.min(7, minT + 2);
-  state.vipTier = minT + Math.floor(Math.random() * (maxT - minT + 1));
+  // Smooth onboarding: 1st VIP is always #4 Ebi (tier 3) for fast 15-sec gratification,
+  // 2nd is #4~#5, then gradually scales up to #6 Tuna / #7 Unagi / #8 Ikura!
+  if (state.runDelivered === 0) {
+    state.vipTier = 3;
+  } else if (state.runDelivered === 1) {
+    state.vipTier = Math.random() < 0.5 ? 3 : 4;
+  } else {
+    const minT = Math.min(5, 3 + Math.floor(state.runDelivered / 3));
+    const maxT = Math.min(7, minT + 2);
+    state.vipTier = minT + Math.floor(Math.random() * (maxT - minT + 1));
+  }
   state.vipReward = Math.round((SUSHI_TIERS[state.vipTier].pts * 3) / 50) * 50;
   state.vipAvatar = VIP_AVATARS[Math.floor(Math.random() * VIP_AVATARS.length)];
+  state.vipInstantTimer = 0.55; // Check if player already has this sushi in the bowl!
+}
+
+function fulfillVipDelivery(tier, x, y, isInstant = false) {
+  const def = SUSHI_TIERS[tier];
+  const feverMult = state.feverActive ? 2 : 1;
+  const vipBonus = state.vipReward * feverMult;
+  state.score += vipBonus;
+  state.runDelivered++;
+  state.totalDelivered++;
+  localStorage.setItem(DELIV_KEY, String(state.totalDelivered));
+
+  state.flyingDeliveries.push({
+    tier,
+    x,
+    y,
+    tx: state.W * 0.8,
+    ty: -20,
+    t: 0,
+  });
+  spawnFlyingIcons(x, y, ['💰', '🪙', '✨', '🎉'], 10, 1.35);
+  triggerBowlShake(true);
+  state.boardFlash = 0.3;
+  sfx.playVipDeliver();
+  notifyHappyTime();
+  $('vip-bar').classList.add('vip-flash');
+  setTimeout(() => $('vip-bar').classList.remove('vip-flash'), 550);
+  const name = lang === 'ko' ? def.ko : def.en;
+  spawnFloat(isInstant ? T('vipInstant', name, vipBonus) : T('vipToast', name, vipBonus), x, y - 12, 'vip');
+
+  // Check Chef Rank Promotion + Bonus Free Skill!
+  const nextRankIdx = getChefRankIdx(state.runDelivered);
+  if (nextRankIdx > state.chefRankIdx) {
+    state.chefRankIdx = nextRankIdx;
+    const rankTitle = lang === 'ko' ? CHEF_RANKS[nextRankIdx].ko : CHEF_RANKS[nextRankIdx].en;
+    const pick = nextRankIdx % 3;
+    if (pick === 1) state.skillChop++;
+    else if (pick === 2) state.skillShake++;
+    else state.skillWasabi++;
+    spawnSlamBanner(T('rankUp', rankTitle));
+    spawnFlyingIcons(state.W / 2, state.H * 0.38, ['👨‍🍳', '⭐', '🎉', '🍣'], 10, 1.3);
+  }
+
+  pickNextVipOrder();
+  updateHud();
 }
 
 // ==================== GAME LIFECYCLE ====================
@@ -464,13 +601,23 @@ function startGame() {
   state.score = 0;
   state.displayScore = 0;
   state.runDelivered = 0;
+  state.chefRankIdx = 0;
+  state.hitstop = 0;
+  state.vipInstantTimer = 0;
   state.maxTierReached = 0;
   state.overflowTimer = 0;
+  state.dangerBeepCd = 0;
+  state.newBestAnnounced = false;
+  state.hasDroppedOnce = false;
+  $('bowl-frame').classList.remove('danger-pulse');
+  const qg = $('quick-guide');
+  qg.classList.remove('hidden', 'fade-out');
   state.chainCount = 0;
   state.lastMergeTime = 0;
   state.fever = 0;
   state.feverActive = false;
   state.feverTimeLeft = 0;
+  sfx.setFever(false);
   state.boardFlash = 0;
   $('bowl-frame').classList.remove('fever-glow');
   state.chopstickMode = false;
@@ -514,9 +661,11 @@ function triggerGameOver() {
   }
 
   const maxDef = SUSHI_TIERS[state.maxTierReached];
+  const rankObj = CHEF_RANKS[state.chefRankIdx] || CHEF_RANKS[0];
   $('over-score').textContent = state.score.toLocaleString();
   $('over-best').textContent = state.best.toLocaleString();
   $('over-delivered').textContent = state.runDelivered;
+  $('over-rank').textContent = lang === 'ko' ? rankObj.ko : rankObj.en;
   $('over-max-tier').textContent = lang === 'ko' ? maxDef.ko : maxDef.en;
   $('btn-ad-revive').classList.toggle('hidden', state.reviveUsed);
   openModal('modal-gameover');
@@ -547,8 +696,17 @@ function dropCurrentSushi(clientX) {
     angVel: 0,
     age: 0,
     popScale: 1.15,
+    squashX: 1,
+    squashY: 1,
     merging: false,
   });
+
+  if (!state.hasDroppedOnce) {
+    state.hasDroppedOnce = true;
+    const qg = $('quick-guide');
+    qg.classList.add('fade-out');
+    setTimeout(() => qg.classList.add('hidden'), 320);
+  }
 
   sfx.playDrop();
   state.currentTier = state.nextTier;
@@ -577,6 +735,10 @@ function stepPhysics(dt) {
       // Floor
       if (b.y + b.r > H - 4) {
         b.y = H - 4 - b.r;
+        if (b.vy > 180) {
+          b.squashX = 1.18;
+          b.squashY = 0.84;
+        }
         if (Math.abs(b.vy) > 40) b.vy = -b.vy * 0.22;
         else b.vy = 0;
         b.vx *= 0.92;
@@ -645,6 +807,10 @@ function stepPhysics(dt) {
           const velAlongNormal = rvx * nx + rvy * ny;
 
           if (velAlongNormal < 0) {
+            if (velAlongNormal < -190) {
+              a.squashX = 1.14; a.squashY = 0.88;
+              b.squashX = 1.14; b.squashY = 0.88;
+            }
             const restitution = 0.22;
             const imp = (-(1 + restitution) * velAlongNormal) / (1 / massA + 1 / massB);
             a.vx -= (imp * nx) / massA;
@@ -692,6 +858,19 @@ function stepPhysics(dt) {
 
       if (newTier > state.maxTierReached) state.maxTierReached = newTier;
 
+      // Sushi Discovery Unlock!
+      if (!state.discovered.has(newTier)) {
+        state.discovered.add(newTier);
+        saveDiscovered(state.discovered);
+        const chip = document.querySelector(`#game-evo-strip .evo-chip[data-tier="${newTier}"]`);
+        if (chip) {
+          chip.classList.remove('is-locked');
+          chip.classList.add('is-new');
+          setTimeout(() => chip.classList.remove('is-new'), 2200);
+        }
+        spawnSlamBanner(T('newDisc', lang === 'ko' ? def.ko : def.en));
+      }
+
       // Chain Combo detection (merges within 1.4s build a chain!)
       const nowSec = performance.now() / 1000;
       if (nowSec - state.lastMergeTime <= 1.4) state.chainCount++;
@@ -705,6 +884,7 @@ function stepPhysics(dt) {
           state.feverActive = true;
           state.feverTimeLeft = 10.0;
           $('bowl-frame').classList.add('fever-glow');
+          sfx.setFever(true);
           sfx.playVipDeliver();
           triggerBowlShake(true);
           spawnSlamBanner(lang === 'ko' ? '🔥 오마카세 피버! (10초 ×2)' : '🔥 OMAKASE FEVER! (10s ×2)');
@@ -716,42 +896,29 @@ function stepPhysics(dt) {
       const earnedPts = Math.round((def.pts * chainMult * feverMult) / 5) * 5;
       state.score += earnedPts;
 
+      if (!state.newBestAnnounced && state.best > 0 && state.score > state.best) {
+        state.newBestAnnounced = true;
+        spawnSlamBanner(T('newBest'));
+        spawnFlyingIcons(state.W / 2, state.H * 0.35, ['🏆', '✨', '🎉'], 8, 1.25);
+      }
+
       sfx.playMerge(newTier, state.chainCount);
       spawnTierExplosion(newTier, mx, my);
+      updateFeverUI();
 
       if (newTier === 9) {
+        state.hitstop = 0.065;
         spawnSlamBanner(lang === 'ko' ? '👑 황금 오마카세 탄생!!' : '👑 GOLDEN OMAKASE!!');
       } else if (state.chainCount >= 3) {
+        state.hitstop = 0.05;
         spawnSlamBanner(lang === 'ko' ? `🔥 ${state.chainCount}연쇄 머지!!` : `🔥 ${state.chainCount}x CHAIN MERGE!!`);
+      } else if (newTier >= 6) {
+        state.hitstop = 0.045;
       }
 
       // SIGNATURE TWIST: Did this merge fulfill the VIP Customer Order?!
       if (newTier === state.vipTier) {
-        const vipBonus = state.vipReward * feverMult;
-        state.score += vipBonus;
-        state.runDelivered++;
-        state.totalDelivered++;
-        localStorage.setItem(DELIV_KEY, String(state.totalDelivered));
-
-        // Sushi zips up to the VIP Customer Plate + Golden Coin Shower!
-        state.flyingDeliveries.push({
-          tier: newTier,
-          x: mx,
-          y: my,
-          tx: state.W * 0.8,
-          ty: -20,
-          t: 0,
-        });
-        spawnFlyingIcons(mx, my, ['💰', '🪙', '✨', '🎉'], 10, 1.35);
-        triggerBowlShake(true);
-        state.boardFlash = 0.3;
-        sfx.playVipDeliver();
-        notifyHappyTime();
-        $('vip-bar').classList.add('vip-flash');
-        setTimeout(() => $('vip-bar').classList.remove('vip-flash'), 550);
-        spawnFloat(T('vipToast', lang === 'ko' ? def.ko : def.en, vipBonus), mx, my - 12, 'vip');
-        pickNextVipOrder();
-        updateHud();
+        fulfillVipDelivery(newTier, mx, my, false);
       } else {
         const label = state.chainCount >= 2 ? `🔥${state.chainCount}x +${earnedPts}` : `+${earnedPts}`;
         spawnFloat(label, mx, my - 10, state.chainCount >= 2 ? 'vip' : '');
@@ -767,6 +934,8 @@ function stepPhysics(dt) {
           angVel: (Math.random() - 0.5) * 2,
           age: 0.4,
           popScale: 1.38,
+          squashX: 1,
+          squashY: 1,
           merging: false,
         });
         if (newTier >= 7) notifyHappyTime();
@@ -775,11 +944,13 @@ function stepPhysics(dt) {
     state.balls = state.balls.filter((b) => !removeIds.has(b.id));
   }
 
-  // 4. Age balls & check Overflow Danger Line
+  // 4. Age balls, spring squash back to 1, & check Overflow Danger Line
   let overflowing = false;
   for (const b of state.balls) {
     b.age += dt;
     if (b.popScale > 1) b.popScale = Math.max(1, b.popScale - dt * 2.4);
+    b.squashX += (1 - (b.squashX || 1)) * Math.min(1, dt * 14);
+    b.squashY += (1 - (b.squashY || 1)) * Math.min(1, dt * 14);
     if (b.age > 1.3 && b.y - b.r < DANGER_Y) {
       overflowing = true;
     }
@@ -787,11 +958,20 @@ function stepPhysics(dt) {
 
   if (overflowing) {
     state.overflowTimer += dt;
+    state.dangerBeepCd -= dt;
+    $('bowl-frame').classList.add('danger-pulse');
+    if (state.overflowTimer > 0.25 && state.dangerBeepCd <= 0) {
+      sfx.playDangerBeep();
+      state.dangerBeepCd = 0.55;
+    }
     if (state.overflowTimer >= 2.2) {
+      $('bowl-frame').classList.remove('danger-pulse');
       triggerGameOver();
     }
   } else {
     state.overflowTimer = Math.max(0, state.overflowTimer - dt * 2);
+    state.dangerBeepCd = 0;
+    if (state.overflowTimer <= 0.1) $('bowl-frame').classList.remove('danger-pulse');
   }
 }
 
@@ -929,15 +1109,35 @@ function loop(ts) {
       if (state.score > state.best) $('hud-best').textContent = state.score.toLocaleString();
     }
 
-    stepPhysics(dt);
+    if (state.hitstop > 0) {
+      state.hitstop -= dt;
+    } else {
+      stepPhysics(dt);
+    }
+
+    // Check if an existing sushi in the bowl already matches the new VIP order -> Instant Delivery!
+    if (state.vipInstantTimer > 0) {
+      state.vipInstantTimer -= dt;
+      if (state.vipInstantTimer <= 0) {
+        const idx = state.balls.findIndex((b) => b.tier === state.vipTier && !b.merging);
+        if (idx !== -1) {
+          const hit = state.balls[idx];
+          state.balls.splice(idx, 1);
+          spawnTierExplosion(hit.tier, hit.x, hit.y);
+          fulfillVipDelivery(hit.tier, hit.x, hit.y, true);
+        }
+      }
+    }
 
     if (state.feverActive) {
       state.feverTimeLeft -= dt;
       if (state.feverTimeLeft <= 0) {
         state.feverActive = false;
         state.fever = 0;
+        sfx.setFever(false);
         $('bowl-frame').classList.remove('fever-glow');
       }
+      updateFeverUI();
     }
     if (state.boardFlash > 0) state.boardFlash = Math.max(0, state.boardFlash - dt * 3.5);
 
@@ -998,15 +1198,30 @@ function draw() {
   const H = state.H;
   ctx.clearRect(0, 0, W, H);
 
-  // Danger overflow line
+  // Danger overflow line + live countdown pill when overflowing
   ctx.save();
-  ctx.strokeStyle = state.overflowTimer > 0.2 ? 'rgba(239, 68, 68, 0.92)' : 'rgba(255, 195, 140, 0.28)';
-  ctx.lineWidth = state.overflowTimer > 0.2 ? 3 : 1.5;
+  ctx.strokeStyle = state.overflowTimer > 0.2 ? 'rgba(239, 68, 68, 0.95)' : 'rgba(255, 195, 140, 0.28)';
+  ctx.lineWidth = state.overflowTimer > 0.2 ? 3.5 : 1.5;
   ctx.setLineDash([7, 6]);
   ctx.beginPath();
   ctx.moveTo(6, DANGER_Y);
   ctx.lineTo(W - 6, DANGER_Y);
   ctx.stroke();
+
+  if (state.overflowTimer > 0.25) {
+    const left = Math.max(0, 2.2 - state.overflowTimer).toFixed(1);
+    const label = `⚠️ ${left}s`;
+    ctx.setLineDash([]);
+    ctx.fillStyle = 'rgba(220, 38, 38, 0.92)';
+    ctx.beginPath();
+    ctx.roundRect(W / 2 - 42, DANGER_Y - 26, 84, 22, 11);
+    ctx.fill();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 12px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, W / 2, DANGER_Y - 15);
+  }
   ctx.restore();
 
   // Aim guide line + Animated Bamboo Chopsticks holding next sushi!
@@ -1016,14 +1231,37 @@ function draw() {
     const spread = state.dropCooldown > 0 ? 14 : 0;
 
     if (state.dropCooldown <= 0) {
+      // Precision landing raycast against floor & existing sushi balls
+      let landY = H - 4 - def.r;
+      for (const b of state.balls) {
+        const dx = Math.abs(b.x - ax);
+        const sumR = b.r + def.r;
+        if (dx < sumR) {
+          const hitY = b.y - Math.sqrt(sumR * sumR - dx * dx);
+          if (hitY > DROP_Y && hitY < landY) landY = hitY;
+        }
+      }
+
       ctx.save();
-      ctx.strokeStyle = 'rgba(255, 235, 200, 0.28)';
-      ctx.lineWidth = 2;
-      ctx.setLineDash([4, 5]);
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.52)';
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash([5, 5]);
       ctx.beginPath();
       ctx.moveTo(ax, DROP_Y + def.r);
-      ctx.lineTo(ax, H - 6);
+      ctx.lineTo(ax, landY);
       ctx.stroke();
+
+      // Translucent landing preview ring + target dot
+      ctx.setLineDash([]);
+      ctx.strokeStyle = 'rgba(254, 240, 138, 0.35)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(ax, landY, def.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = '#fde047';
+      ctx.beginPath();
+      ctx.arc(ax, landY, 3.5, 0, Math.PI * 2);
+      ctx.fill();
       ctx.restore();
 
       const spr = getSushiSprite(state.currentTier);
@@ -1051,11 +1289,27 @@ function draw() {
   }
 
   // Rolling physics sushi balls
+  const pulse = 0.55 + 0.45 * Math.sin(performance.now() * 0.008);
   for (const b of state.balls) {
     const spr = getSushiSprite(b.tier);
     const drawR = (b.r + 3) * b.popScale;
     ctx.save();
     ctx.translate(b.x, b.y);
+    ctx.scale(b.squashX || 1, b.squashY || 1);
+
+    // Pre-VIP glowing green hint aura (merge these two to fulfill VIP!)
+    if (b.tier === state.vipTier - 1) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(74, 222, 128, ${0.45 + pulse * 0.5})`;
+      ctx.lineWidth = 3;
+      ctx.shadowColor = '#4ade80';
+      ctx.shadowBlur = 12;
+      ctx.beginPath();
+      ctx.arc(0, 0, drawR + 1.5, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     ctx.rotate(b.angle);
     if (state.chopstickMode) {
       ctx.shadowColor = '#facc15';
@@ -1264,11 +1518,14 @@ function handleBoardPointer(clientX, clientY, isRelease) {
 }
 
 function bindEvents() {
-  $('btn-lang').addEventListener('click', () => {
+  const toggleLang = () => {
     lang = lang === 'ko' ? 'en' : 'ko';
     try { localStorage.setItem(LANG_KEY, lang); } catch {}
     applyLang();
-  });
+    if (state.running) updateHud();
+  };
+  $('btn-lang').addEventListener('click', toggleLang);
+  $('btn-lang-pause').addEventListener('click', toggleLang);
 
   $('btn-play').addEventListener('click', startGame);
   $('btn-retry').addEventListener('click', () => {
@@ -1322,6 +1579,19 @@ function bindEvents() {
   $('skill-shake').addEventListener('click', useShakeBowl);
   $('skill-wasabi').addEventListener('click', useWasabiPop);
   $('btn-ad-revive').addEventListener('click', reviveViaAd);
+  $('btn-share-score').addEventListener('click', () => {
+    const maxDef = SUSHI_TIERS[state.maxTierReached];
+    const sushiName = lang === 'ko' ? maxDef.ko : maxDef.en;
+    const shareText = lang === 'ko'
+      ? `🍣 오마카세 드롭 — ${state.score.toLocaleString()}점 | 🍽️ VIP ${state.runDelivered}회 배달 | 최고 초밥: ${sushiName}`
+      : `🍣 Omakase Drop — ${state.score.toLocaleString()} pts | 🍽️ VIP x${state.runDelivered} | Best Sushi: ${sushiName}`;
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(shareText).catch(() => {});
+    }
+    const btn = $('btn-share-score');
+    btn.textContent = T('shareCopied');
+    setTimeout(() => { btn.textContent = T('shareBtn'); }, 2000);
+  });
 
   // Smooth mouse & touch aiming + release-to-drop
   let dragging = false;
