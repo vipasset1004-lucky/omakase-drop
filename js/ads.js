@@ -29,10 +29,8 @@ export function isYandexGamesEnv() {
 
 export function isCrazyGamesEnv() {
   return Boolean(
-    crazySdkReady ||
-    window.CrazyGames?.SDK ||
-    /crazygames\.com/i.test(document.referrer || '') ||
-    /crazygames\.com/i.test(location.hostname || '')
+    /crazygames\./i.test(document.referrer || '') ||
+    /crazygames\./i.test(location.hostname || '')
   );
 }
 
@@ -51,8 +49,8 @@ export async function initAds() {
     }
   }
 
-  // 2. CrazyGames SDK v3 initialization
-  if (!yandexSdk && window.CrazyGames?.SDK) {
+  // 2. CrazyGames SDK v3 initialization (ONLY when actually hosted/embedded on CrazyGames!)
+  if (!yandexSdk && isCrazyGamesEnv() && window.CrazyGames?.SDK) {
     try {
       await window.CrazyGames.SDK.init();
       crazySdkReady = true;
@@ -154,14 +152,22 @@ export function requestRewardedAd({ name = 'reward', title = 'Loading reward...'
   }
 
   if (provider === 'crazygames') {
-    window.CrazyGames.SDK.ad.requestAd('rewarded', {
-      adStarted: () => onBeforeAd?.(),
-      adFinished: () => {
-        onAfterAd?.();
-        onReward?.();
-      },
-      adError: () => onAfterAd?.(),
-    });
+    try {
+      window.CrazyGames.SDK.ad.requestAd('rewarded', {
+        adStarted: () => onBeforeAd?.(),
+        adFinished: () => {
+          onAfterAd?.();
+          onReward?.();
+        },
+        adError: () => {
+          if (onSimFallback) onSimFallback(title, onReward);
+          else onAfterAd?.();
+        },
+      });
+    } catch {
+      if (onSimFallback) onSimFallback(title, onReward);
+      else onAfterAd?.();
+    }
     return;
   }
 

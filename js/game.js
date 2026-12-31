@@ -1086,11 +1086,14 @@ function reviveViaAd() {
     }
     state.balls = state.balls.filter((b) => !victims.has(b.id));
     state.overflowTimer = 0;
+    state.hitstop = 0;
     state.running = true;
     state.paused = false;
+    $('bowl-frame').classList.remove('danger-pulse');
     sfx.startBgm();
     notifyGameplayStart();
     lastTs = performance.now();
+    cancelAnimationFrame(rafId);
     rafId = requestAnimationFrame(loop);
   });
 }
@@ -1098,99 +1101,103 @@ function reviveViaAd() {
 // ==================== MAIN LOOP & RENDER ====================
 function loop(ts) {
   if (!state.running) return;
-  const dt = Math.min(0.05, (ts - lastTs) / 1000);
-  lastTs = ts;
+  try {
+    const dt = Math.min(0.05, Math.max(0.001, (ts - lastTs) / 1000));
+    lastTs = ts;
 
-  if (!state.paused) {
-    if (state.dropCooldown > 0) state.dropCooldown -= dt;
-    if (state.displayScore < state.score) {
-      state.displayScore = Math.min(state.score, state.displayScore + Math.max(12, (state.score - state.displayScore) * dt * 10));
-      $('hud-score').textContent = Math.round(state.displayScore).toLocaleString();
-      if (state.score > state.best) $('hud-best').textContent = state.score.toLocaleString();
-    }
+    if (!state.paused) {
+      if (state.dropCooldown > 0) state.dropCooldown -= dt;
+      if (state.displayScore < state.score) {
+        state.displayScore = Math.min(state.score, state.displayScore + Math.max(12, (state.score - state.displayScore) * dt * 10));
+        $('hud-score').textContent = Math.round(state.displayScore).toLocaleString();
+        if (state.score > state.best) $('hud-best').textContent = state.score.toLocaleString();
+      }
 
-    if (state.hitstop > 0) {
-      state.hitstop -= dt;
-    } else {
-      stepPhysics(dt);
-    }
+      if (state.hitstop > 0) {
+        state.hitstop -= dt;
+      } else {
+        stepPhysics(dt);
+      }
 
-    // Check if an existing sushi in the bowl already matches the new VIP order -> Instant Delivery!
-    if (state.vipInstantTimer > 0) {
-      state.vipInstantTimer -= dt;
-      if (state.vipInstantTimer <= 0) {
-        const idx = state.balls.findIndex((b) => b.tier === state.vipTier && !b.merging);
-        if (idx !== -1) {
-          const hit = state.balls[idx];
-          state.balls.splice(idx, 1);
-          spawnTierExplosion(hit.tier, hit.x, hit.y);
-          fulfillVipDelivery(hit.tier, hit.x, hit.y, true);
+      // Check if an existing sushi in the bowl already matches the new VIP order -> Instant Delivery!
+      if (state.vipInstantTimer > 0) {
+        state.vipInstantTimer -= dt;
+        if (state.vipInstantTimer <= 0) {
+          const idx = state.balls.findIndex((b) => b.tier === state.vipTier && !b.merging);
+          if (idx !== -1) {
+            const hit = state.balls[idx];
+            state.balls.splice(idx, 1);
+            spawnTierExplosion(hit.tier, hit.x, hit.y);
+            fulfillVipDelivery(hit.tier, hit.x, hit.y, true);
+          }
         }
       }
-    }
 
-    if (state.feverActive) {
-      state.feverTimeLeft -= dt;
-      if (state.feverTimeLeft <= 0) {
-        state.feverActive = false;
-        state.fever = 0;
-        sfx.setFever(false);
-        $('bowl-frame').classList.remove('fever-glow');
+      if (state.feverActive) {
+        state.feverTimeLeft -= dt;
+        if (state.feverTimeLeft <= 0) {
+          state.feverActive = false;
+          state.fever = 0;
+          sfx.setFever(false);
+          $('bowl-frame').classList.remove('fever-glow');
+        }
+        updateFeverUI();
       }
-      updateFeverUI();
-    }
-    if (state.boardFlash > 0) state.boardFlash = Math.max(0, state.boardFlash - dt * 3.5);
+      if (state.boardFlash > 0) state.boardFlash = Math.max(0, state.boardFlash - dt * 3.5);
 
-    for (let i = state.particles.length - 1; i >= 0; i--) {
-      const p = state.particles[i];
-      p.px = p.x;
-      p.py = p.y;
-      p.life -= dt;
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-      p.vy += 360 * dt;
-      p.vx *= 0.985;
-      p.rot += p.vrot * dt;
-      if (p.life <= 0) state.particles.splice(i, 1);
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.px = p.x;
+        p.py = p.y;
+        p.life -= dt;
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 360 * dt;
+        p.vx *= 0.985;
+        p.rot += p.vrot * dt;
+        if (p.life <= 0) state.particles.splice(i, 1);
+      }
+      for (let i = state.flares.length - 1; i >= 0; i--) {
+        const fl = state.flares[i];
+        fl.alpha -= dt * 3.8;
+        fl.size += dt * 110;
+        fl.rot += dt * 2.4;
+        if (fl.alpha <= 0) state.flares.splice(i, 1);
+      }
+      for (let i = state.flyingIcons.length - 1; i >= 0; i--) {
+        const fi = state.flyingIcons[i];
+        fi.life -= dt;
+        fi.x += fi.vx * dt;
+        fi.y += fi.vy * dt;
+        fi.vy += 420 * dt;
+        fi.rot += fi.vrot * dt;
+        if (fi.life <= 0) state.flyingIcons.splice(i, 1);
+      }
+      for (let i = state.shockwaves.length - 1; i >= 0; i--) {
+        const sw = state.shockwaves[i];
+        sw.r += (sw.maxR - sw.r) * Math.min(1, dt * 11);
+        sw.alpha -= dt * 2.4;
+        if (sw.alpha <= 0) state.shockwaves.splice(i, 1);
+      }
+      for (let i = state.rays.length - 1; i >= 0; i--) {
+        const ray = state.rays[i];
+        ray.alpha -= dt * 3.2;
+        ray.rot += dt * 1.6;
+        ray.len += dt * 80;
+        if (ray.alpha <= 0) state.rays.splice(i, 1);
+      }
+      for (let i = state.flyingDeliveries.length - 1; i >= 0; i--) {
+        const fd = state.flyingDeliveries[i];
+        fd.t += dt * 2.2;
+        if (fd.t >= 1) state.flyingDeliveries.splice(i, 1);
+      }
     }
-    for (let i = state.flares.length - 1; i >= 0; i--) {
-      const fl = state.flares[i];
-      fl.alpha -= dt * 3.8;
-      fl.size += dt * 110;
-      fl.rot += dt * 2.4;
-      if (fl.alpha <= 0) state.flares.splice(i, 1);
-    }
-    for (let i = state.flyingIcons.length - 1; i >= 0; i--) {
-      const fi = state.flyingIcons[i];
-      fi.life -= dt;
-      fi.x += fi.vx * dt;
-      fi.y += fi.vy * dt;
-      fi.vy += 420 * dt;
-      fi.rot += fi.vrot * dt;
-      if (fi.life <= 0) state.flyingIcons.splice(i, 1);
-    }
-    for (let i = state.shockwaves.length - 1; i >= 0; i--) {
-      const sw = state.shockwaves[i];
-      sw.r += (sw.maxR - sw.r) * Math.min(1, dt * 11);
-      sw.alpha -= dt * 2.4;
-      if (sw.alpha <= 0) state.shockwaves.splice(i, 1);
-    }
-    for (let i = state.rays.length - 1; i >= 0; i--) {
-      const ray = state.rays[i];
-      ray.alpha -= dt * 3.2;
-      ray.rot += dt * 1.6;
-      ray.len += dt * 80;
-      if (ray.alpha <= 0) state.rays.splice(i, 1);
-    }
-    for (let i = state.flyingDeliveries.length - 1; i >= 0; i--) {
-      const fd = state.flyingDeliveries[i];
-      fd.t += dt * 2.2;
-      if (fd.t >= 1) state.flyingDeliveries.splice(i, 1);
-    }
+
+    draw();
+  } catch (err) {
+    console.error('Omakase loop error recovered:', err);
   }
-
-  draw();
-  rafId = requestAnimationFrame(loop);
+  if (state.running) rafId = requestAnimationFrame(loop);
 }
 
 function draw() {
@@ -1211,10 +1218,25 @@ function draw() {
   if (state.overflowTimer > 0.25) {
     const left = Math.max(0, 2.2 - state.overflowTimer).toFixed(1);
     const label = `⚠️ ${left}s`;
+    const bx = W / 2 - 42;
+    const by = DANGER_Y - 26;
+    const bw = 84;
+    const bh = 22;
+    const br = 11;
     ctx.setLineDash([]);
     ctx.fillStyle = 'rgba(220, 38, 38, 0.92)';
+    // Universal rounded pill path (100% safe on all iOS Safari / mobile WebViews!)
     ctx.beginPath();
-    ctx.roundRect(W / 2 - 42, DANGER_Y - 26, 84, 22, 11);
+    ctx.moveTo(bx + br, by);
+    ctx.lineTo(bx + bw - br, by);
+    ctx.quadraticCurveTo(bx + bw, by, bx + bw, by + br);
+    ctx.lineTo(bx + bw, by + bh - br);
+    ctx.quadraticCurveTo(bx + bw, by + bh, bx + bw - br, by + bh);
+    ctx.lineTo(bx + br, by + bh);
+    ctx.quadraticCurveTo(bx, by + bh, bx, by + bh - br);
+    ctx.lineTo(bx, by + br);
+    ctx.quadraticCurveTo(bx, by, bx + br, by);
+    ctx.closePath();
     ctx.fill();
     ctx.fillStyle = '#ffffff';
     ctx.font = 'bold 12px sans-serif';
@@ -1608,6 +1630,7 @@ function bindEvents() {
     dragging = false;
     handleBoardPointer(e.clientX, e.clientY, true);
   });
+  window.addEventListener('pointercancel', () => { dragging = false; });
 
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && state.running) {
