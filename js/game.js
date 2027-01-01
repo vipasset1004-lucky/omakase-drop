@@ -190,6 +190,9 @@ const state = {
   feverActive: false,
   feverTimeLeft: 0,
   boardFlash: 0,
+  tiltGx: 0,
+  tiltEnabled: true,
+  tiltListening: false,
   particles: [],
   shockwaves: [],
   rays: [], // Starburst light rays on merges
@@ -585,8 +588,36 @@ function resizeCanvas() {
   state.aimX = Math.max(30, Math.min(state.W - 30, state.aimX));
 }
 
+function initTiltGravity() {
+  if (state.tiltListening) return;
+  const startListening = () => {
+    if (state.tiltListening) return;
+    state.tiltListening = true;
+    window.addEventListener('deviceorientation', (e) => {
+      if (!state.tiltEnabled || e.gamma == null) return;
+      const g = e.gamma; // -90 (left) .. +90 (right)
+      if (Math.abs(g) < 4) {
+        state.tiltGx = 0;
+      } else {
+        const clamped = Math.max(-35, Math.min(35, g));
+        state.tiltGx = (clamped / 35) * 540;
+      }
+    });
+  };
+  try {
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      DeviceOrientationEvent.requestPermission()
+        .then((res) => { if (res === 'granted') startListening(); })
+        .catch(() => {});
+    } else if (typeof DeviceOrientationEvent !== 'undefined') {
+      startListening();
+    }
+  } catch {}
+}
+
 function startGame() {
   sfx.init();
+  initTiltGravity();
   closeModal('modal-pause');
   closeModal('modal-gameover');
   showScreen('game');
@@ -723,9 +754,12 @@ function stepPhysics(dt) {
   const mergeQueue = [];
 
   for (let s = 0; s < SUBSTEPS; s++) {
-    // 1. Integrate forces & boundaries
+    // 1. Integrate forces & boundaries (including live mobile phone tilt gravity!)
     for (const b of state.balls) {
       b.vy += GRAVITY * subDt;
+      if (state.tiltEnabled && state.tiltGx !== 0) {
+        b.vx += state.tiltGx * subDt;
+      }
       b.x += b.vx * subDt;
       b.y += b.vy * subDt;
       b.angle += b.angVel * subDt;
