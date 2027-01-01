@@ -295,14 +295,14 @@ html, body {
   line-height: 1.18;
 }
 .evo-num {
-  font-size: 9px;
+  font-size: 10.5px;
   font-weight: 900;
   color: #fde047;
 }
 .evo-name {
-  font-size: 9.5px;
-  font-weight: 700;
-  color: #f8ede3;
+  font-size: 11px;
+  font-weight: 800;
+  color: #fff7ed;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -396,32 +396,32 @@ button:active { transform: scale(0.95); }
 .hud-score-box {
   background: #32231a;
   border-radius: 10px;
-  padding: 3px 10px;
-  min-width: 76px;
+  padding: 4px 10px;
+  min-width: 78px;
   text-align: center;
 }
-.hud-score-box small { display: block; font-size: 9px; color: #cab29d; font-weight: 800; }
-.hud-score-box strong { font-size: 15px; font-weight: 900; color: #fde047; font-variant-numeric: tabular-nums; }
+.hud-score-box small { display: block; font-size: 11px; color: #e2c9b4; font-weight: 800; }
+.hud-score-box strong { font-size: 18px; font-weight: 900; color: #fde047; font-variant-numeric: tabular-nums; }
 
 .hud-next-box {
   background: #32231a;
   border-radius: 10px;
-  padding: 2px 8px;
+  padding: 3px 9px;
   display: flex;
   align-items: center;
   gap: 6px;
 }
-.hud-next-box small { font-size: 9px; color: #cab29d; font-weight: 800; }
-#next-canvas { width: 32px; height: 32px; display: block; }
+.hud-next-box small { font-size: 11px; color: #e2c9b4; font-weight: 800; }
+#next-canvas { width: 38px; height: 38px; display: block; }
 
-.hud-btns { display: flex; gap: 4px; }
+.hud-btns { display: flex; gap: 5px; }
 .icon-btn {
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
   background: #3d2b1f;
   color: #fff;
-  font-size: 13px;
+  font-size: 15px;
 }
 .icon-btn.off { opacity: 0.45; }
 
@@ -440,86 +440,86 @@ button:active { transform: scale(0.95); }
   background: linear-gradient(90deg, #166534, #15803d);
 }
 .vip-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.vip-avatar { font-size: 24px; }
-.vip-head-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
-.vip-info strong { display: block; font-size: 11.5px; color: #fde047; }
+.vip-avatar { font-size: 28px; }
+.vip-head-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.vip-info strong { display: block; font-size: 14px; color: #fde047; }
 .chef-rank-pill {
-  background: rgba(250, 204, 21, 0.16);
-  border: 1px solid rgba(250, 204, 21, 0.45);
+  background: rgba(250, 204, 21, 0.2);
+  border: 1px solid rgba(250, 204, 21, 0.55);
   color: #fef08a;
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 800;
-  padding: 1px 6px;
+  padding: 2px 7px;
   border-radius: 99px;
   white-space: nowrap;
 }
-.vip-info small { font-size: 10.5px; color: #f3dcc8; }
+.vip-info small { font-size: 12px; color: #f8e4d1; font-weight: 600; }
 .vip-target {
   display: flex;
   align-items: center;
-  gap: 7px;
-  background: rgba(0, 0, 0, 0.38);
-  border: 1.5px solid rgba(250, 204, 21, 0.65);
-  border-radius: 12px;
-  padding: 3px 9px 3px 5px;
+  gap: 8px;
+  background: rgba(0, 0, 0, 0.42);
+  border: 2px solid rgba(250, 204, 21, 0.72);
+  border-radius: 13px;
+  padding: 4px 10px 4px 6px;
   flex-shrink: 0;
 }
 .vip-icon-wrap {
   position: relative;
-  width: 36px;
-  height: 36px;
+  width: 42px;
+  height: 42px;
   flex-shrink: 0;
 }
-#vip-canvas { width: 36px; height: 36px; display: block; }
+#vip-canvas { width: 42px; height: 42px; display: block; }
 .vip-tier-badge {
   position: absolute;
-  top: -4px;
-  left: -5px;
+  top: -5px;
+  left: -6px;
   background: #facc15;
   color: #1c1008;
-  font-size: 10px;
+  font-size: 12.5px;
   font-weight: 900;
   line-height: 1;
-  padding: 2px 5px;
+  padding: 3px 6px;
   border-radius: 99px;
   border: 1.5px solid #2b180c;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.55);
 }
 .vip-meta {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  line-height: 1.1;
+  line-height: 1.15;
 }
 .vip-target-name {
-  font-size: 10.5px;
-  font-weight: 800;
-  color: #fef3c7;
+  font-size: 13px;
+  font-weight: 900;
+  color: #fff7ed;
   white-space: nowrap;
 }
-.vip-reward { font-size: 11.5px; font-weight: 900; color: #4ade80; }
+.vip-reward { font-size: 13.5px; font-weight: 900; color: #4ade80; }
 
 /* Fever Gauge Strip */
 .fever-bar-wrap {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 3px 10px;
+  gap: 8px;
+  padding: 4px 10px;
   background: #1c130e;
   border-bottom: 1px solid #35241a;
   flex-shrink: 0;
 }
 .fever-lbl {
-  font-size: 9.5px;
+  font-size: 11.5px;
   font-weight: 900;
   color: #fbbf24;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.4px;
   white-space: nowrap;
 }
 .fever-track {
   flex: 1;
-  height: 7px;
-  background: rgba(255, 255, 255, 0.1);
+  height: 9px;
+  background: rgba(255, 255, 255, 0.12);
   border-radius: 99px;
   overflow: hidden;
 }
@@ -531,10 +531,10 @@ button:active { transform: scale(0.95); }
   transition: width 0.16s ease-out;
 }
 .fever-val {
-  font-size: 9.5px;
+  font-size: 11.5px;
   font-weight: 900;
   color: #fde047;
-  min-width: 36px;
+  min-width: 40px;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -750,12 +750,12 @@ button:active { transform: scale(0.95); }
   justify-content: center;
   flex-shrink: 0;
 }
-.sk-name { font-size: 10.5px; font-weight: 800; flex: 1; text-align: left; }
+.sk-name { font-size: 12px; font-weight: 800; flex: 1; text-align: left; }
 .skill-btn b {
   background: var(--salmon);
   color: #fff;
-  font-size: 9.5px;
-  padding: 2px 6px;
+  font-size: 11px;
+  padding: 2px 7px;
   border-radius: 99px;
 }
 .skill-btn.empty b { background: #16a34a; }

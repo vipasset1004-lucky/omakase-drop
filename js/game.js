@@ -729,28 +729,28 @@ function stepPhysics(dt) {
       b.x += b.vx * subDt;
       b.y += b.vy * subDt;
       b.angle += b.angVel * subDt;
-      b.angVel *= 0.985;
-      b.vx *= 0.996;
+      b.angVel *= 0.994;
+      b.vx *= 0.9985;
 
-      // Floor
+      // Floor: lively rolling with realistic wheel spin & gentle bounce!
       if (b.y + b.r > H - 4) {
         b.y = H - 4 - b.r;
         if (b.vy > 180) {
           b.squashX = 1.18;
           b.squashY = 0.84;
         }
-        if (Math.abs(b.vy) > 40) b.vy = -b.vy * 0.22;
+        if (Math.abs(b.vy) > 35) b.vy = -b.vy * 0.34;
         else b.vy = 0;
-        b.vx *= 0.92;
-        b.angVel = b.vx / Math.max(12, b.r);
+        b.vx *= 0.992;
+        b.angVel = b.vx / Math.max(10, b.r);
       }
-      // Left / Right walls
+      // Left / Right walls: lively rebound!
       if (b.x - b.r < 4) {
         b.x = 4 + b.r;
-        b.vx = Math.abs(b.vx) * 0.3;
+        b.vx = Math.abs(b.vx) * 0.45;
       } else if (b.x + b.r > W - 4) {
         b.x = W - 4 - b.r;
-        b.vx = -Math.abs(b.vx) * 0.3;
+        b.vx = -Math.abs(b.vx) * 0.45;
       }
     }
 
@@ -811,19 +811,24 @@ function stepPhysics(dt) {
               a.squashX = 1.14; a.squashY = 0.88;
               b.squashX = 1.14; b.squashY = 0.88;
             }
-            const restitution = 0.22;
+            const restitution = 0.32;
             const imp = (-(1 + restitution) * velAlongNormal) / (1 / massA + 1 / massB);
             a.vx -= (imp * nx) / massA;
             a.vy -= (imp * ny) / massA;
             b.vx += (imp * nx) / massB;
             b.vy += (imp * ny) / massB;
 
-            // Gentle tangential roll
+            // Active tangential roll & slope slide so sushi rolls lively off curved domes!
             const tx = -ny;
             const ty = nx;
             const vt = rvx * tx + rvy * ty;
-            a.angVel += (vt * 0.008) / a.r;
-            b.angVel -= (vt * 0.008) / b.r;
+            a.angVel += (vt * 0.032) / a.r;
+            b.angVel -= (vt * 0.032) / b.r;
+            if (Math.abs(dx) < 3 && Math.abs(dy) > 4) {
+              const nudge = (a.id % 2 === 0 ? 1 : -1) * 28 * subDt;
+              a.vx += nudge;
+              b.vx -= nudge;
+            }
           }
         }
       }
